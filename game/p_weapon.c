@@ -156,7 +156,7 @@ qboolean Pickup_Weapon (edict_t *ent, edict_t *other)
 
 	if (other->client->pers.weapon != ent->item && 
 		(other->client->pers.inventory[index] == 1) &&
-		( !deathmatch->value || other->client->pers.weapon == FindItem("blaster") ) )
+		( !deathmatch->value || other->client->pers.weapon == FindItemByClassname("weapon_blaster") ) )
 		other->client->newweapon = ent->item;
 
 	return true;
@@ -234,42 +234,42 @@ NoAmmoWeaponChange
 void NoAmmoWeaponChange (edict_t *ent)
 {
 	if ( ent->client->pers.inventory[ITEM_INDEX(FindItem("slugs"))]
-		&&  ent->client->pers.inventory[ITEM_INDEX(FindItem("railgun"))] )
+		&&  ent->client->pers.inventory[ITEM_INDEX(FindItemByClassname("weapon_railgun"))] )
 	{
-		ent->client->newweapon = FindItem ("railgun");
+		ent->client->newweapon = FindItemByClassname ("weapon_railgun");
 		return;
 	}
 	if ( ent->client->pers.inventory[ITEM_INDEX(FindItem("cells"))]
-		&&  ent->client->pers.inventory[ITEM_INDEX(FindItem("hyperblaster"))] )
+		&&  ent->client->pers.inventory[ITEM_INDEX(FindItemByClassname("weapon_hyperblaster"))] )
 	{
-		ent->client->newweapon = FindItem ("hyperblaster");
+		ent->client->newweapon = FindItemByClassname ("weapon_hyperblaster");
 		return;
 	}
 	if ( ent->client->pers.inventory[ITEM_INDEX(FindItem("bullets"))]
-		&&  ent->client->pers.inventory[ITEM_INDEX(FindItem("chaingun"))] )
+		&&  ent->client->pers.inventory[ITEM_INDEX(FindItemByClassname("weapon_chaingun"))] )
 	{
-		ent->client->newweapon = FindItem ("chaingun");
+		ent->client->newweapon = FindItemByClassname ("weapon_chaingun");
 		return;
 	}
 	if ( ent->client->pers.inventory[ITEM_INDEX(FindItem("bullets"))]
-		&&  ent->client->pers.inventory[ITEM_INDEX(FindItem("machinegun"))] )
+		&&  ent->client->pers.inventory[ITEM_INDEX(FindItemByClassname("weapon_machinegun"))] )
 	{
-		ent->client->newweapon = FindItem ("machinegun");
+		ent->client->newweapon = FindItemByClassname ("weapon_machinegun");
 		return;
 	}
 	if ( ent->client->pers.inventory[ITEM_INDEX(FindItem("shells"))] > 1
-		&&  ent->client->pers.inventory[ITEM_INDEX(FindItem("super shotgun"))] )
+		&&  ent->client->pers.inventory[ITEM_INDEX(FindItemByClassname("weapon_supershotgun"))] )
 	{
-		ent->client->newweapon = FindItem ("super shotgun");
+		ent->client->newweapon = FindItemByClassname ("weapon_supershotgun");
 		return;
 	}
 	if ( ent->client->pers.inventory[ITEM_INDEX(FindItem("shells"))]
-		&&  ent->client->pers.inventory[ITEM_INDEX(FindItem("shotgun"))] )
+		&&  ent->client->pers.inventory[ITEM_INDEX(FindItemByClassname("weapon_shotgun"))] )
 	{
-		ent->client->newweapon = FindItem ("shotgun");
+		ent->client->newweapon = FindItemByClassname ("weapon_shotgun");
 		return;
 	}
-	ent->client->newweapon = FindItem ("blaster");
+	ent->client->newweapon = FindItemByClassname ("weapon_blaster");
 }
 
 /*
@@ -851,7 +851,7 @@ void Weapon_Blaster_Fire (edict_t *ent)
 	if (deathmatch->value)
 		damage = 15;
 	else
-		damage = 10;
+		damage = 20;	// Weapons_theme: M1911 .45 (stock blaster SP was 10)
 	Blaster_Fire (ent, vec3_origin, damage, false, EF_BLASTER);
 	ent->client->ps.gunframe++;
 }
@@ -1058,7 +1058,7 @@ void Chaingun_Fire (edict_t *ent)
 	if (deathmatch->value)
 		damage = 6;
 	else
-		damage = 8;
+		damage = 10;	// Weapons_theme: M60 (stock SP 8)
 
 	if (ent->client->ps.gunframe == 5)
 		gi.sound(ent, CHAN_AUTO, gi.soundindex("weapons/chngnu1a.wav"), 1, ATTN_IDLE, 0);
@@ -1186,7 +1186,7 @@ void weapon_shotgun_fire (edict_t *ent)
 	vec3_t		start;
 	vec3_t		forward, right;
 	vec3_t		offset;
-	int			damage = 4;
+	int			damage = 6;	// Weapons_theme: Ithaca 37 pellets (stock 4)
 	int			kick = 8;
 
 	if (ent->client->ps.gunframe == 9)
@@ -1314,7 +1314,7 @@ void weapon_railgun_fire (edict_t *ent)
 	}
 	else
 	{
-		damage = 150;
+		damage = 200;	// Weapons_theme: L96A1 sniper (stock SP 150)
 		kick = 250;
 	}
 

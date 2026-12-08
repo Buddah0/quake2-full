@@ -301,7 +301,7 @@ qboolean Pickup_Pack (edict_t *ent, edict_t *other)
 			other->client->pers.inventory[index] = other->client->pers.max_cells;
 	}
 
-	item = FindItem("Grenades");
+	item = FindItemByClassname("ammo_grenades");	// Weapons_theme: look up by classname, not display name
 	if (item)
 	{
 		index = ITEM_INDEX(item);
@@ -501,7 +501,7 @@ qboolean Pickup_Ammo (edict_t *ent, edict_t *other)
 
 	if (weapon && !oldcount)
 	{
-		if (other->client->pers.weapon != ent->item && ( !deathmatch->value || other->client->pers.weapon == FindItem("blaster") ) )
+		if (other->client->pers.weapon != ent->item && ( !deathmatch->value || other->client->pers.weapon == FindItemByClassname("weapon_blaster") ) )
 			other->client->newweapon = ent->item;
 	}
 
@@ -1298,7 +1298,7 @@ always owned, never in the world
 		NULL, 0,
 		"models/weapons/v_blast/tris.md2",
 /* icon */		"w_blaster",
-/* pickup */	"Blaster",
+/* pickup */	"M1911",			// Weapons_theme: was "Blaster"
 		0,
 		0,
 		NULL,
@@ -1321,7 +1321,7 @@ always owned, never in the world
 		"models/weapons/g_shotg/tris.md2", EF_ROTATE,
 		"models/weapons/v_shotg/tris.md2",
 /* icon */		"w_shotgun",
-/* pickup */	"Shotgun",
+/* pickup */	"Ithaca 37",		// Weapons_theme: was "Shotgun"
 		0,
 		1,
 		"Shells",
@@ -1344,7 +1344,7 @@ always owned, never in the world
 		"models/weapons/g_shotg2/tris.md2", EF_ROTATE,
 		"models/weapons/v_shotg2/tris.md2",
 /* icon */		"w_sshotgun",
-/* pickup */	"Super Shotgun",
+/* pickup */	"SPAS-12",		// Weapons_theme: was "Super Shotgun"
 		0,
 		2,
 		"Shells",
@@ -1367,7 +1367,7 @@ always owned, never in the world
 		"models/weapons/g_machn/tris.md2", EF_ROTATE,
 		"models/weapons/v_machn/tris.md2",
 /* icon */		"w_machinegun",
-/* pickup */	"Machinegun",
+/* pickup */	"MP5K",			// Weapons_theme: was "Machinegun"
 		0,
 		1,
 		"Bullets",
@@ -1390,7 +1390,7 @@ always owned, never in the world
 		"models/weapons/g_chain/tris.md2", EF_ROTATE,
 		"models/weapons/v_chain/tris.md2",
 /* icon */		"w_chaingun",
-/* pickup */	"Chaingun",
+/* pickup */	"M60",			// Weapons_theme: was "Chaingun"
 		0,
 		1,
 		"Bullets",
@@ -1413,10 +1413,10 @@ always owned, never in the world
 		"models/items/ammo/grenades/medium/tris.md2", 0,
 		"models/weapons/v_handgr/tris.md2",
 /* icon */		"a_grenades",
-/* pickup */	"Grenades",
+/* pickup */	"Frag Grenades",	// Weapons_theme: was "Grenades"
 /* width */		3,
 		5,
-		"grenades",
+		"Frag Grenades",	// Weapons_theme: ammo field = pickup_name of the ammo item
 		IT_AMMO|IT_WEAPON,
 		WEAP_GRENADES,
 		NULL,
@@ -1436,10 +1436,10 @@ always owned, never in the world
 		"models/weapons/g_launch/tris.md2", EF_ROTATE,
 		"models/weapons/v_launch/tris.md2",
 /* icon */		"w_glauncher",
-/* pickup */	"Grenade Launcher",
+/* pickup */	"China Lake",		// Weapons_theme: was "Grenade Launcher"
 		0,
 		1,
-		"Grenades",
+		"Frag Grenades",	// Weapons_theme: ammo field = pickup_name of the ammo item
 		IT_WEAPON|IT_STAY_COOP,
 		WEAP_GRENADELAUNCHER,
 		NULL,
@@ -1459,7 +1459,7 @@ always owned, never in the world
 		"models/weapons/g_rocket/tris.md2", EF_ROTATE,
 		"models/weapons/v_rocket/tris.md2",
 /* icon */		"w_rlauncher",
-/* pickup */	"Rocket Launcher",
+/* pickup */	"M72 LAW",		// Weapons_theme: was "Rocket Launcher"
 		0,
 		1,
 		"Rockets",
@@ -1482,7 +1482,7 @@ always owned, never in the world
 		"models/weapons/g_hyperb/tris.md2", EF_ROTATE,
 		"models/weapons/v_hyperb/tris.md2",
 /* icon */		"w_hyperblaster",
-/* pickup */	"HyperBlaster",
+/* pickup */	"AK-47",			// Weapons_theme: was "HyperBlaster"
 		0,
 		1,
 		"Cells",
@@ -1505,7 +1505,7 @@ always owned, never in the world
 		"models/weapons/g_rail/tris.md2", EF_ROTATE,
 		"models/weapons/v_rail/tris.md2",
 /* icon */		"w_railgun",
-/* pickup */	"Railgun",
+/* pickup */	"L96A1",			// Weapons_theme: was "Railgun"
 		0,
 		1,
 		"Slugs",
@@ -1528,7 +1528,7 @@ always owned, never in the world
 		"models/weapons/g_bfg/tris.md2", EF_ROTATE,
 		"models/weapons/v_bfg/tris.md2",
 /* icon */		"w_bfg",
-/* pickup */	"BFG10K",
+/* pickup */	"M202 Flash",		// Weapons_theme: was "BFG10K"
 		0,
 		50,
 		"Cells",

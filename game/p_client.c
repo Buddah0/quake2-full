@@ -420,7 +420,7 @@ void TossClientWeapon (edict_t *self)
 	item = self->client->pers.weapon;
 	if (! self->client->pers.inventory[self->client->ammo_index] )
 		item = NULL;
-	if (item && (strcmp (item->pickup_name, "Blaster") == 0))
+	if (item && (strcmp (item->classname, "weapon_blaster") == 0))	// Weapons_theme: classname, not pickup_name
 		item = NULL;
 
 	if (!((int)(dmflags->value) & DF_QUAD_DROP))
@@ -610,7 +610,7 @@ void InitClientPersistant (gclient_t *client)
 
 	memset (&client->pers, 0, sizeof(client->pers));
 
-	item = FindItem("Blaster");
+	item = FindItemByClassname("weapon_blaster");	// Weapons_theme: starting weapon by classname
 	client->pers.selected_item = ITEM_INDEX(item);
 	client->pers.inventory[client->pers.selected_item] = 1;
 
@@ -1287,6 +1287,35 @@ void ClientBeginDeathmatch (edict_t *ent)
 
 /*
 ===========
+Weapons_StuffBinds
+
+Weapons_theme: the weapon pickup names changed, so the stock binds
+("use Blaster", "use Shotgun", ...) no longer match any item.
+Rebind the weapon keys to the new names by stuffing console
+commands to the client (same svc_stufftext pattern that
+spectator_respawn uses to send "spectator 0").
+============
+*/
+static void Weapons_StuffBinds (edict_t *ent)
+{
+	gi.WriteByte (svc_stufftext);
+	gi.WriteString (
+		"bind 1 \"use M1911\"\n"
+		"bind 2 \"use Ithaca 37\"\n"
+		"bind 3 \"use SPAS-12\"\n"
+		"bind 4 \"use MP5K\"\n"
+		"bind 5 \"use M60\"\n"
+		"bind 6 \"use China Lake\"\n"
+		"bind 7 \"use M72 LAW\"\n"
+		"bind 8 \"use AK-47\"\n"
+		"bind 9 \"use L96A1\"\n"
+		"bind 0 \"use M202 Flash\"\n"
+		"bind g \"use Frag Grenades\"\n");
+	gi.unicast (ent, true);
+}
+
+/*
+===========
 ClientBegin
 
 called when a client has finished connecting, and is ready
@@ -1298,6 +1327,8 @@ void ClientBegin (edict_t *ent)
 	int		i;
 
 	ent->client = game.clients + (ent - g_edicts - 1);
+
+	Weapons_StuffBinds (ent);	// Weapons_theme: number keys -> new weapon names
 
 	if (deathmatch->value)
 	{
