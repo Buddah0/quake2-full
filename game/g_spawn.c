@@ -597,12 +597,38 @@ void SpawnEntities (char *mapname, char *entities, char *spawnpoint)
 			}
 
 			ent->spawnflags &= ~(SPAWNFLAG_NOT_EASY|SPAWNFLAG_NOT_MEDIUM|SPAWNFLAG_NOT_HARD|SPAWNFLAG_NOT_COOP|SPAWNFLAG_NOT_DEATHMATCH);
+
+			// Horde_waves: map monsters become wave spawn spots instead
+			// (the commander body and boss3 stand are scenery, keep them)
+			if (!deathmatch->value && ent->classname
+				&& !strncmp (ent->classname, "monster_", 8)
+				&& strcmp (ent->classname, "monster_commander_body")
+				&& strcmp (ent->classname, "monster_boss3_stand"))
+			{
+				Horde_RecordSpot (ent);
+				G_FreeEdict (ent);
+				continue;
+			}
+
+			// Horde_waves: no level exit during a horde run (the exit
+			// trigger then finds no target and does nothing)
+			if (!deathmatch->value && ent->classname
+				&& !strcmp (ent->classname, "target_changelevel"))
+			{
+				G_FreeEdict (ent);
+				continue;
+			}
+
+			Horde_LockDoor (ent);	// Horde_waves: keep the arena door shut
 		}
 
 		ED_CallSpawn (ent);
-	}	
+	}
 
 	gi.dprintf ("%i entities inhibited\n", inhibit);
+
+	Horde_Precache ();	// Horde_waves: register wave monsters while still loading
+	Horde_MoveStart ();	// Horde_waves: start the run inside the arena (base1)
 
 #ifdef DEBUG
 	i = 1;
@@ -701,6 +727,42 @@ char *single_statusbar =
 "	xv	148 "
 "	pic	11 "
 "endif "
+
+// Horde_waves: wave number, top-left
+"if 18 "
+"	xl	4 "
+"	yt	4 "
+"	string2	WAVE "
+"	yt	14 "
+"	num	2	18 "
+"endif "
+
+// Horde_waves: monsters left in this wave
+"if 19 "
+"	xl	60 "
+"	yt	4 "
+"	string2	LEFT "
+"	yt	14 "
+"	num	2	19 "
+"endif "
+
+// Horde_waves: countdown to the next wave, center top
+"if 20 "
+"	xv	112 "
+"	yt	4 "
+"	string2	\"NEXT WAVE IN\" "
+"	xv	142 "
+"	yt	14 "
+"	num	2	20 "
+"endif "
+
+// Horde_waves: points, top-right, always shown
+"xr	-90 "
+"yt	4 "
+"string2	POINTS "
+"xr	-88 "
+"yt	14 "
+"num	5	21 "
 ;
 
 char *dm_statusbar =

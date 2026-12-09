@@ -529,6 +529,8 @@ void player_die (edict_t *self, edict_t *inflictor, edict_t *attacker, int damag
 		TossClientWeapon (self);
 		if (deathmatch->value)
 			Cmd_Help_f (self);		// show scores
+		else	// Horde_waves: a death ends the run
+			gi.centerprintf (self, "GAME OVER\nYou reached wave %i\nPress fire to restart", level.horde_wave);
 
 		// clear inventory
 		// this is kind of ugly, but it's how we want to handle keys in coop
@@ -613,6 +615,8 @@ void InitClientPersistant (gclient_t *client)
 	item = FindItemByClassname("weapon_blaster");	// Weapons_theme: starting weapon by classname
 	client->pers.selected_item = ITEM_INDEX(item);
 	client->pers.inventory[client->pers.selected_item] = 1;
+
+	client->pers.horde_points = HORDE_START_POINTS;	// Horde_waves: a run starts with 500
 
 	client->pers.weapon = item;
 
@@ -1000,7 +1004,10 @@ void respawn (edict_t *self)
 	}
 
 	// restart the entire server
-	gi.AddCommandString ("menu_loadgame\n");
+	// Horde_waves: restart the run at wave 1 instead of the load menu.
+	// "map" wipes save/current and reloads the game dll, so pers (points,
+	// weapons) starts fresh; "gamemap" would bring back the same state.
+	gi.AddCommandString (va("map %s\n", level.mapname));
 }
 
 /* 

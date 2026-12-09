@@ -294,6 +294,21 @@ typedef struct
 } game_locals_t;
 
 
+// Horde_waves: wave state machine (level.horde_state)
+#define HORDE_STATE_START		0	// level is zeroed on map load, so this is the default
+#define HORDE_STATE_COUNTDOWN	1	// break before the next wave
+#define HORDE_STATE_ACTIVE		2	// spawning / fighting a wave
+#define HORDE_STATE_VICTORY		3	// all waves cleared
+
+#define HORDE_MAX_SPOTS			64	// map monster positions kept as spawn spots
+#define HORDE_START_POINTS		500	// points at the start of a run
+
+// Horde_waves: game-side HUD stats (q_shared.h uses 0-17, MAX_STATS is 32)
+#define STAT_HORDE_WAVE			18
+#define STAT_HORDE_LEFT			19
+#define STAT_HORDE_TIMER		20
+#define STAT_HORDE_POINTS		21
+
 //
 // this structure is cleared as each map is entered
 // it is read/written to the level.sav file for savegames
@@ -338,6 +353,17 @@ typedef struct
 	int			body_que;			// dead bodies
 
 	int			power_cubes;		// ugly necessity for coop
+
+	// Horde_waves (no pointers, so savegames need no levelfields entries)
+	int			horde_state;		// HORDE_STATE_*
+	int			horde_wave;			// current wave, 0 before wave 1
+	int			horde_to_spawn;		// monsters of this wave not spawned yet
+	int			horde_alive;		// live monsters, counted each frame
+	int			horde_num_spots;
+	float		horde_next_time;	// when the countdown ends
+	float		horde_next_spawn;	// when the next monster may spawn
+	vec3_t		horde_spot_origin[HORDE_MAX_SPOTS];
+	vec3_t		horde_spot_angles[HORDE_MAX_SPOTS];
 } level_locals_t;
 
 
@@ -814,6 +840,17 @@ void ChaseNext(edict_t *ent);
 void ChasePrev(edict_t *ent);
 void GetChaseTarget(edict_t *ent);
 
+//
+// g_horde.c
+//
+void Horde_RecordSpot (edict_t *ent);
+void Horde_Precache (void);
+void Horde_MoveStart (void);
+void Horde_LockDoor (edict_t *ent);
+void Horde_RunFrame (void);
+void Horde_MonsterHit (edict_t *targ, edict_t *attacker);
+void Horde_MonsterKilled (edict_t *targ, edict_t *attacker);
+
 //============================================================================
 
 // client_t->anim_priority
@@ -862,6 +899,8 @@ typedef struct
 	int			helpchanged;
 
 	qboolean	spectator;			// client is a spectator
+
+	int			horde_points;		// Horde_waves: COD-style points for the shop
 } client_persistant_t;
 
 // client data that stays across deathmatch respawns

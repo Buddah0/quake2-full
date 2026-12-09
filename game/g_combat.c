@@ -102,6 +102,7 @@ void Killed (edict_t *targ, edict_t *inflictor, edict_t *attacker, int damage, v
 		if (!(targ->monsterinfo.aiflags & AI_GOOD_GUY))
 		{
 			level.killed_monsters++;
+			Horde_MonsterKilled (targ, attacker);	// Horde_waves: +100, or +500 for the boss
 			if (coop->value && attacker->client)
 				attacker->client->resp.score++;
 			// medics won't heal monsters that they kill themselves
@@ -493,7 +494,12 @@ void T_Damage (edict_t *targ, edict_t *inflictor, edict_t *attacker, vec3_t dir,
 
 
 		targ->health = targ->health - take;
-			
+
+		// Horde_waves: +75 for a hit that leaves a monster alive
+		// (corpses are already at <= 0, so they never pay)
+		if (targ->health > 0)
+			Horde_MonsterHit (targ, attacker);
+
 		if (targ->health <= 0)
 		{
 			if ((targ->svflags & SVF_MONSTER) || (client))

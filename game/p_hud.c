@@ -520,6 +520,27 @@ void G_SetStats (edict_t *ent)
 		ent->client->ps.stats[STAT_HELPICON] = 0;
 
 	ent->client->ps.stats[STAT_SPECTATOR] = 0;
+
+	//
+	// Horde_waves: wave, monsters left, countdown, points
+	//
+	ent->client->ps.stats[STAT_HORDE_WAVE] = level.horde_wave;
+
+	if (level.horde_state == HORDE_STATE_ACTIVE)
+		ent->client->ps.stats[STAT_HORDE_LEFT] = level.horde_to_spawn + level.horde_alive;
+	else
+		ent->client->ps.stats[STAT_HORDE_LEFT] = 0;
+
+	if (level.horde_state == HORDE_STATE_COUNTDOWN && level.horde_next_time > level.time)
+		ent->client->ps.stats[STAT_HORDE_TIMER] = (int)(level.horde_next_time - level.time + 0.95);
+	else
+		ent->client->ps.stats[STAT_HORDE_TIMER] = 0;
+
+	// stats are shorts
+	if (ent->client->pers.horde_points > 32767)
+		ent->client->ps.stats[STAT_HORDE_POINTS] = 32767;
+	else
+		ent->client->ps.stats[STAT_HORDE_POINTS] = ent->client->pers.horde_points;
 }
 
 /*

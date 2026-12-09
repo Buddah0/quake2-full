@@ -405,6 +405,9 @@ void G_RunFrame (void)
 	// see if it is time to end a deathmatch
 	CheckDMRules ();
 
+	// Horde_waves: countdown, spawning and wave clears
+	Horde_RunFrame ();
+
 	// build the playerstate_t structures for all players
 	ClientEndServerFrames ();
 }
