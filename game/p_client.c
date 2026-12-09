@@ -1301,6 +1301,9 @@ Weapons_theme: the weapon pickup names changed, so the stock binds
 Rebind the weapon keys to the new names by stuffing console
 commands to the client (same svc_stufftext pattern that
 spectator_respawn uses to send "spectator 0").
+
+Hud_Updates: TAB opens the horde help screen (F1 still works) and
+the inventory / weapon list moves from TAB to R.
 ============
 */
 static void Weapons_StuffBinds (edict_t *ent)
@@ -1317,7 +1320,9 @@ static void Weapons_StuffBinds (edict_t *ent)
 		"bind 8 \"use AK-47\"\n"
 		"bind 9 \"use L96A1\"\n"
 		"bind 0 \"use M202 Flash\"\n"
-		"bind g \"use Frag Grenades\"\n");
+		"bind g \"use Frag Grenades\"\n"
+		"bind TAB \"cmd help\"\n"
+		"bind r \"inven\"\n");
 	gi.unicast (ent, true);
 }
 

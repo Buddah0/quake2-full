@@ -297,41 +297,76 @@ void Cmd_Score_f (edict_t *ent)
 HelpComputer
 
 Draw help computer.
+
+Hud_Updates: the horde help screen replaces the stock mission computer
+(skill, level name, target_help messages, kills/goals/secrets).
+cstring centers each line in the 320 wide layout area and breaks on \n.
 ==================
 */
 void HelpComputer (edict_t *ent)
 {
 	char	string[1024];
-	char	*sk;
-
-	if (skill->value == 0)
-		sk = "easy";
-	else if (skill->value == 1)
-		sk = "medium";
-	else if (skill->value == 2)
-		sk = "hard";
-	else
-		sk = "hard+";
 
 	// send the layout
 	Com_sprintf (string, sizeof(string),
-		"xv 32 yv 8 picn help "			// background
-		"xv 202 yv 12 string2 \"%s\" "		// skill
-		"xv 0 yv 24 cstring2 \"%s\" "		// level name
-		"xv 0 yv 54 cstring2 \"%s\" "		// help 1
-		"xv 0 yv 110 cstring2 \"%s\" "		// help 2
-		"xv 50 yv 164 string2 \" kills     goals    secrets\" "
-		"xv 50 yv 172 string2 \"%3i/%3i     %i/%i       %i/%i\" ", 
-		sk,
-		level.level_name,
-		game.helpmessage1,
-		game.helpmessage2,
-		level.killed_monsters, level.total_monsters, 
-		level.found_goals, level.total_goals,
-		level.found_secrets, level.total_secrets);
+		"xv 0 yv 80 cstring2 \"HELP SCREEN\" "
+		"xv 0 yv 96 cstring \"Defeat all enemies\nSurvive %i waves\" "
+		"xv 0 yv 120 cstring2 \"Press TAB or ESC to close\" ",
+		HORDE_NUM_WAVES);
 
 	gi.WriteByte (svc_layout);
 	gi.WriteString (string);
+	gi.unicast (ent, true);
+}
+
+
+/*
+==================
+Horde_WelcomeScreen
+
+Hud_Updates: the welcome text, shown once per launch (Horde_RunFrame
+decides when). It rides on the help computer plumbing: showhelp turns on
+the layout stat in G_SetStats, ESC ("cmd putaway") closes it, and TAB
+("cmd help") switches it to the help screen.
+
+COM_Parse keeps at most MAX_TOKEN_CHARS (128) of a quoted string, so the
+text goes out as chunks of three 8 pixel lines, 24 pixels apart.
+==================
+*/
+void Horde_WelcomeScreen (edict_t *ent)
+{
+	ent->client->showinventory = false;
+	ent->client->showscores = false;
+	ent->client->showhelp = true;
+	ent->client->showwelcome = true;
+
+	gi.WriteByte (svc_layout);
+	gi.WriteString (
+		"xv 0 yv 24 cstring \""
+			"Hello and welcome to my horde survival\n"
+			"mod for Quake 2! The premise is\n"
+			"simple, enemies will come in waves and\" "
+		"xv 0 yv 48 cstring \""
+			"all you have to do is take them out,\n"
+			"easy right? Well don't get cocky\n"
+			"because, at the end of a certain\" "
+		"xv 0 yv 72 cstring \""
+			"amount of waves you have to fight a\n"
+			"boss and his henchman; nasty sort. But\n"
+			"wait there's more! You can earn points\" "
+		"xv 0 yv 96 cstring \""
+			"added to your score in the top right\n"
+			"of the screen and you can use it to\n"
+			"upgrade/purchase weapons from the shop\" "
+		"xv 0 yv 120 cstring \""
+			"in between rounds or the weapon skill\n"
+			"tree! Having trouble or getting put in\n"
+			"a rough spot, don't forget about the\" "
+		"xv 0 yv 144 cstring \""
+			"perks!\" "
+		"xv 0 yv 168 cstring2 \""
+			"Press TAB for help\n"
+			"Press ESC to start\" ");
 	gi.unicast (ent, true);
 }
 
@@ -355,13 +390,15 @@ void Cmd_Help_f (edict_t *ent)
 	ent->client->showinventory = false;
 	ent->client->showscores = false;
 
-	if (ent->client->showhelp && (ent->client->pers.game_helpchanged == game.helpchanged))
+	// Hud_Updates: on the welcome screen, help switches to the help screen instead of closing
+	if (ent->client->showhelp && !ent->client->showwelcome && (ent->client->pers.game_helpchanged == game.helpchanged))
 	{
 		ent->client->showhelp = false;
 		return;
 	}
 
 	ent->client->showhelp = true;
+	ent->client->showwelcome = false;
 	ent->client->pers.helpchanged = 0;
 	HelpComputer (ent);
 }

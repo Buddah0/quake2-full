@@ -300,6 +300,7 @@ typedef struct
 #define HORDE_STATE_ACTIVE		2	// spawning / fighting a wave
 #define HORDE_STATE_VICTORY		3	// all waves cleared
 
+#define HORDE_NUM_WAVES			3	// the last wave is the boss wave (g_horde.c, help screen)
 #define HORDE_MAX_SPOTS			64	// map monster positions kept as spawn spots
 #define HORDE_START_POINTS		500	// points at the start of a run
 
@@ -807,6 +808,7 @@ void G_SetSpectatorStats (edict_t *ent);
 void G_CheckChaseStats (edict_t *ent);
 void ValidateSelectedItem (edict_t *ent);
 void DeathmatchScoreboardMessage (edict_t *client, edict_t *killer);
+void Horde_WelcomeScreen (edict_t *ent);
 
 //
 // g_pweapon.c
@@ -930,6 +932,7 @@ struct gclient_s
 	qboolean	showscores;			// set layout stat
 	qboolean	showinventory;		// set layout stat
 	qboolean	showhelp;
+	qboolean	showwelcome;		// Hud_Updates: the help layout is the welcome screen
 	qboolean	showhelpicon;
 
 	int			ammo_index;

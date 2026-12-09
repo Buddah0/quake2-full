@@ -25,7 +25,6 @@ pointers, so savegames write and read it with the rest of "level".
 void ED_CallSpawn (edict_t *ent);	// g_spawn.c (m_medic.c declares it the same way)
 
 // tunables
-#define HORDE_NUM_WAVES			3		// the last wave is the boss wave
 #define HORDE_BREAK_TIME		10		// seconds of countdown before each wave
 #define HORDE_SPAWN_INTERVAL	1.0		// seconds between two spawns
 #define HORDE_MAX_ALIVE			8		// at most this many live monsters at once
@@ -593,6 +592,7 @@ HUD stats are built (ClientEndServerFrames).
 void Horde_RunFrame (void)
 {
 	edict_t	*player;
+	cvar_t	*welcomed;
 
 	if (deathmatch->value || level.intermissiontime)
 		return;
@@ -606,6 +606,18 @@ void Horde_RunFrame (void)
 	switch (level.horde_state)
 	{
 	case HORDE_STATE_START:
+		// Hud_Updates: welcome screen once per launch. Cvars live in the
+		// engine, so this survives the "map" restart after GAME OVER;
+		// flags 0 means it is not saved to config.cfg.
+		welcomed = gi.cvar ("horde_welcomed", "0", 0);
+		if (!welcomed->value)
+		{
+			gi.cvar_set ("horde_welcomed", "1");
+			Horde_WelcomeScreen (player);
+		}
+		if (player->client->showhelp)
+			break;	// countdown waits until the welcome/help screen is closed
+
 		level.horde_state = HORDE_STATE_COUNTDOWN;
 		level.horde_next_time = level.time + HORDE_BREAK_TIME;
 		gi.centerprintf (player, "Survive %i waves!\nWave 1 in %i", HORDE_NUM_WAVES, HORDE_BREAK_TIME);
