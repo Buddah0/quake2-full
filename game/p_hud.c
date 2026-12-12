@@ -275,6 +275,7 @@ Display the scoreboard
 */
 void Cmd_Score_f (edict_t *ent)
 {
+	PMenu_Close (ent);	// Shop
 	ent->client->showinventory = false;
 	ent->client->showhelp = false;
 
@@ -311,7 +312,9 @@ void HelpComputer (edict_t *ent)
 	Com_sprintf (string, sizeof(string),
 		"xv 0 yv 80 cstring2 \"HELP SCREEN\" "
 		"xv 0 yv 96 cstring \"Defeat all enemies\nSurvive %i waves\" "
-		"xv 0 yv 120 cstring2 \"Press TAB or ESC to close\" ",
+		"xv 0 yv 120 cstring \"SHOP: between waves, aim at the\nglowing pack and press E\n"
+			"[ ] or mouse wheel to pick, ENTER to buy\" "	// Shop
+		"xv 0 yv 152 cstring2 \"Press TAB or ESC to close\" ",
 		HORDE_NUM_WAVES);
 
 	gi.WriteByte (svc_layout);
@@ -335,6 +338,7 @@ text goes out as chunks of three 8 pixel lines, 24 pixels apart.
 */
 void Horde_WelcomeScreen (edict_t *ent)
 {
+	PMenu_Close (ent);	// Shop
 	ent->client->showinventory = false;
 	ent->client->showscores = false;
 	ent->client->showhelp = true;
@@ -387,6 +391,7 @@ void Cmd_Help_f (edict_t *ent)
 		return;
 	}
 
+	PMenu_Close (ent);	// Shop: TAB swaps a menu for the help screen
 	ent->client->showinventory = false;
 	ent->client->showscores = false;
 

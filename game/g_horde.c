@@ -13,6 +13,10 @@ Single player horde mode:
     victory (kept short for the demo)
   - COD Zombies style points: +75 per hit that leaves a monster alive,
     +100 per kill, +500 for the boss kill (client->pers.horde_points)
+  - Shop: a glowing backpack in the arena. Between waves, aim at it and
+    press E to open a menu (the CTF menus in p_menu.c) and spend points
+    on weapons, or on an ammo refill for one already owned. The
+    countdown pauses while the menu is open.
 
 All wave state lives in level_locals_t (level.horde_*). It holds no
 pointers, so savegames write and read it with the rest of "level".
@@ -38,6 +42,35 @@ void ED_CallSpawn (edict_t *ent);	// g_spawn.c (m_medic.c declares it the same w
 #define HORDE_POINTS_BOSS		500
 
 #define HORDE_BOSS_CLASSNAME	"monster_tank_commander"
+
+// Shop
+#define HORDE_SHOP_CLASSNAME	"horde_shop"
+#define HORDE_SHOP_MODEL		"models/items/pack/tris.md2"	// the stock ammo pack
+#define HORDE_SHOP_DIST			96		// from the arena center, see Horde_SpawnShop
+#define HORDE_SHOP_RANGE		128		// how close the player must be to use it
+#define HORDE_SHOP_LEAVE		192		// the shop menu closes past this distance
+#define HORDE_SHOP_FIRST		3		// menu line of the first item (see Horde_OpenShop)
+
+typedef struct
+{
+	char	*classname;		// itemlist entry (names come from its pickup_name)
+	int		cost;			// a refill for an owned one costs half
+} horde_shop_item_t;
+
+static const horde_shop_item_t horde_shop_items[] =
+{
+	{ "weapon_shotgun",			500 },	// Ithaca 37
+	{ "weapon_machinegun",		750 },	// MP5K
+	{ "weapon_supershotgun",	1000 },	// SPAS-12
+	{ "weapon_grenadelauncher",	1000 },	// China Lake
+	{ "weapon_hyperblaster",	1250 },	// AK-47
+	{ "weapon_chaingun",		1250 },	// M60
+	{ "weapon_rocketlauncher",	1500 },	// M72 LAW
+	{ "weapon_railgun",			1500 },	// L96A1
+	{ "weapon_bfg",				2000 },	// M202 Flash
+	{ "ammo_grenades",			250 }	// Frag Grenades
+};
+#define HORDE_SHOP_NUM_ITEMS	(sizeof(horde_shop_items) / sizeof(horde_shop_items[0]))
 
 typedef struct
 {
@@ -156,6 +189,13 @@ void Horde_Precache (void)
 	gi.modelindex ("models/objects/gibs/sm_metal/tris.md2");
 	gi.modelindex ("models/objects/gibs/gear/tris.md2");
 
+	// Shop: everything it sells, plus its own model and sounds
+	for (p = 0; p < HORDE_SHOP_NUM_ITEMS; p++)
+		PrecacheItem (FindItemByClassname (horde_shop_items[p].classname));
+	gi.modelindex (HORDE_SHOP_MODEL);
+	gi.soundindex ("misc/am_pkup.wav");
+	gi.soundindex ("misc/keytry.wav");
+
 	level.total_monsters = total_monsters;
 
 	gi.dprintf ("Horde: %i spawn spots\n", level.horde_num_spots);
@@ -190,6 +230,66 @@ void Horde_LockDoor (edict_t *ent)
 
 /*
 =================
+Horde_SpawnShop
+
+Shop: the shop is a plain solid entity with the ammo pack model,
+spinning and glowing like an item (EF_ROTATE, RF_GLOW). It has no
+think or touch function, so savegames need nothing for it; the player
+finds it with a trace (Horde_LookingAtShop). It goes HORDE_SHOP_DIST
+from the arena center: in front of the player start, else to the
+left, right or behind, whichever is clear, then down to the floor.
+=================
+*/
+static void Horde_SpawnShop (const horde_arena_t *arena)
+{
+	static const float	dirs[4][2] = { {1, 0}, {0, 1}, {0, -1}, {-1, 0} };
+	edict_t				*ent;
+	vec3_t				org, end, forward, right;
+	trace_t				tr;
+	int					i;
+
+	ent = G_Spawn ();
+	ent->classname = HORDE_SHOP_CLASSNAME;
+	ent->s.modelindex = gi.modelindex (HORDE_SHOP_MODEL);
+	ent->s.effects = EF_ROTATE;
+	ent->s.renderfx = RF_GLOW;
+	VectorSet (ent->mins, -16, -16, -16);
+	VectorSet (ent->maxs, 16, 16, 16);
+	ent->solid = SOLID_BBOX;
+	ent->movetype = MOVETYPE_NONE;
+	ent->takedamage = DAMAGE_NO;
+
+	VectorSet (org, 0, arena->yaw, 0);
+	AngleVectors (org, forward, right, NULL);
+
+	for (i = 0; i < 4; i++)
+	{
+		VectorCopy (arena->center, org);
+		VectorMA (org, dirs[i][0] * HORDE_SHOP_DIST, forward, org);
+		VectorMA (org, -dirs[i][1] * HORDE_SHOP_DIST, right, org);	// +left
+		tr = gi.trace (org, ent->mins, ent->maxs, org, NULL, MASK_SOLID);
+		if (!tr.startsolid && !tr.allsolid)
+			break;
+	}
+	if (i == 4)
+	{
+		gi.dprintf ("Horde: no room for the shop\n");
+		G_FreeEdict (ent);
+		return;
+	}
+
+	// down to the floor
+	VectorCopy (org, end);
+	end[2] -= 128;
+	tr = gi.trace (org, ent->mins, ent->maxs, end, NULL, MASK_SOLID);
+	VectorCopy (tr.endpos, ent->s.origin);
+	gi.linkentity (ent);
+
+	gi.dprintf ("Horde: shop at %s\n", vtos (ent->s.origin));
+}
+
+/*
+=================
 Horde_MoveStart
 
 Called from SpawnEntities after Horde_Precache. On an arena map, moves
@@ -217,6 +317,8 @@ void Horde_MoveStart (void)
 		VectorSet (spot->s.angles, 0, arena->yaw, 0);
 		gi.dprintf ("Horde: player start moved into the %s arena\n", arena->mapname);
 	}
+
+	Horde_SpawnShop (arena);
 }
 
 
@@ -583,6 +685,217 @@ static void Horde_RunWave (edict_t *player)
 
 /*
 =================
+Horde_LookingAtShop
+
+Shop: true when the player's crosshair is on the shop and it is
+within HORDE_SHOP_RANGE (same eye trace as the weapons use).
+=================
+*/
+static qboolean Horde_LookingAtShop (edict_t *ent)
+{
+	vec3_t	start, end, forward;
+	trace_t	tr;
+
+	AngleVectors (ent->client->v_angle, forward, NULL, NULL);
+	VectorCopy (ent->s.origin, start);
+	start[2] += ent->viewheight;
+	VectorMA (start, HORDE_SHOP_RANGE, forward, end);
+	tr = gi.trace (start, NULL, NULL, end, ent, MASK_SHOT);
+
+	return (tr.ent && tr.ent->classname && !strcmp (tr.ent->classname, HORDE_SHOP_CLASSNAME));
+}
+
+static void Horde_ShopSelect (edict_t *ent, pmenuhnd_t *hnd);
+
+static void Horde_ShopClose (edict_t *ent, pmenuhnd_t *hnd)
+{
+	PMenu_Close (ent);
+}
+
+/*
+=================
+Horde_OpenShop
+
+Shop: builds the menu text from the price table and the player's
+inventory, and opens it with the cursor on line cur. PMenu_Open copies
+the strings, so the buffers can be on the stack.
+=================
+*/
+static void Horde_OpenShop (edict_t *ent, int cur)
+{
+	pmenu_t		menu[HORDE_SHOP_FIRST + HORDE_SHOP_NUM_ITEMS + 2];
+	char		text[HORDE_SHOP_FIRST + HORDE_SHOP_NUM_ITEMS + 2][32];
+	gitem_t		*it;
+	int			i, n;
+	char		name[24];
+
+	memset (menu, 0, sizeof(menu));
+	n = 0;
+
+	menu[n].text = "*SHOP";
+	menu[n++].align = PMENU_ALIGN_CENTER;
+	Com_sprintf (text[n], sizeof(text[n]), "Points: %i", ent->client->pers.horde_points);
+	menu[n].text = text[n];
+	menu[n++].align = PMENU_ALIGN_CENTER;
+	n++;	// blank
+
+	for (i = 0; i < HORDE_SHOP_NUM_ITEMS; i++, n++)
+	{
+		it = FindItemByClassname (horde_shop_items[i].classname);
+		if (ent->client->pers.inventory[ITEM_INDEX(it)])
+		{
+			Com_sprintf (name, sizeof(name), "%s ammo", it->pickup_name);
+			Com_sprintf (text[n], sizeof(text[n]), "%-16s%5i", name, horde_shop_items[i].cost / 2);
+		}
+		else
+			Com_sprintf (text[n], sizeof(text[n]), "%-16s%5i", it->pickup_name, horde_shop_items[i].cost);
+		menu[n].text = text[n];
+		menu[n].align = PMENU_ALIGN_LEFT;
+		menu[n].SelectFunc = Horde_ShopSelect;
+	}
+
+	n++;	// blank
+	menu[n].text = "Close";
+	menu[n].align = PMENU_ALIGN_LEFT;
+	menu[n++].SelectFunc = Horde_ShopClose;
+
+	ent->client->showhelp = false;
+	ent->client->showwelcome = false;
+	ent->client->showinventory = false;
+	PMenu_Open (ent, menu, cur, n, NULL);
+}
+
+/*
+=================
+Horde_ShopSelect
+
+Shop: ENTER on an item line. A weapon not owned yet is given the way
+Cmd_Give_f does it (spawn the item, Touch_Item, free it), so the stock
+pickup code adds the weapon, its ammo, the sound, icon and switch. An
+owned one gets its ammo topped up to the max with Add_Ammo instead.
+Points are only taken when something was given.
+=================
+*/
+static void Horde_ShopSelect (edict_t *ent, pmenuhnd_t *hnd)
+{
+	const horde_shop_item_t	*shop;
+	gitem_t					*it, *ammo;
+	edict_t					*it_ent;
+	int						cur, cost;
+	qboolean				owned, given;
+
+	cur = hnd->cur;
+	if (cur < HORDE_SHOP_FIRST || cur >= HORDE_SHOP_FIRST + HORDE_SHOP_NUM_ITEMS)
+		return;
+	if (level.horde_state != HORDE_STATE_COUNTDOWN)
+	{
+		PMenu_Close (ent);
+		return;
+	}
+
+	shop = &horde_shop_items[cur - HORDE_SHOP_FIRST];
+	it = FindItemByClassname (shop->classname);
+	owned = (ent->client->pers.inventory[ITEM_INDEX(it)] > 0);
+	cost = owned ? shop->cost / 2 : shop->cost;
+
+	if (ent->client->pers.horde_points < cost)
+	{
+		gi.cprintf (ent, PRINT_HIGH, "Not enough points for %s\n", it->pickup_name);
+		gi.sound (ent, CHAN_ITEM, gi.soundindex ("misc/keytry.wav"), 1, ATTN_NORM, 0);
+		return;
+	}
+
+	if (owned)
+	{
+		ammo = FindItem (it->ammo);		// grenades are their own ammo
+		given = (ammo && Add_Ammo (ent, ammo, 1000));	// clamped to the max
+		if (given)
+			gi.sound (ent, CHAN_ITEM, gi.soundindex ("misc/am_pkup.wav"), 1, ATTN_NORM, 0);
+		else
+			gi.cprintf (ent, PRINT_HIGH, "%s ammo is full\n", it->pickup_name);
+	}
+	else
+	{
+		it_ent = G_Spawn ();
+		it_ent->classname = it->classname;
+		SpawnItem (it_ent, it);
+		Touch_Item (it_ent, ent, NULL, NULL);
+		given = !it_ent->inuse;		// Touch_Item frees what it hands over
+		if (it_ent->inuse)
+			G_FreeEdict (it_ent);
+	}
+
+	if (!given)
+	{
+		gi.sound (ent, CHAN_ITEM, gi.soundindex ("misc/keytry.wav"), 1, ATTN_NORM, 0);
+		return;
+	}
+
+	ent->client->pers.horde_points -= cost;
+	gi.cprintf (ent, PRINT_HIGH, "Bought %s%s for %i points\n", it->pickup_name, owned ? " ammo" : "", cost);
+
+	PMenu_Close (ent);
+	Horde_OpenShop (ent, cur);	// redraw points and the bought line
+}
+
+/*
+=================
+Horde_ShopTooFar
+
+Shop: true when the open menu is the shop's and the player has walked
+more than HORDE_SHOP_LEAVE away from the shop (or it is gone).
+=================
+*/
+static qboolean Horde_ShopTooFar (edict_t *ent)
+{
+	pmenuhnd_t	*hnd;
+	edict_t		*shop;
+	vec3_t		v;
+
+	hnd = ent->client->menu;
+	if (!hnd || hnd->num <= HORDE_SHOP_FIRST || hnd->entries[HORDE_SHOP_FIRST].SelectFunc != Horde_ShopSelect)
+		return false;	// not the shop menu
+
+	shop = G_Find (NULL, FOFS(classname), HORDE_SHOP_CLASSNAME);
+	if (!shop)
+		return true;
+
+	VectorSubtract (shop->s.origin, ent->s.origin, v);
+	return (VectorLength (v) > HORDE_SHOP_LEAVE);
+}
+
+/*
+=================
+Horde_Shop_f
+
+Shop: the "shop" command (E). Toggles the shop menu; it only opens
+between waves while the player aims at the shop.
+=================
+*/
+void Horde_Shop_f (edict_t *ent)
+{
+	if (deathmatch->value || !ent->client || ent->health <= 0)
+		return;
+
+	if (ent->client->menu)
+	{
+		PMenu_Close (ent);
+		return;
+	}
+	if (!Horde_LookingAtShop (ent))
+		return;
+	if (level.horde_state != HORDE_STATE_COUNTDOWN)
+	{
+		gi.centerprintf (ent, "The shop opens between waves");
+		return;
+	}
+
+	Horde_OpenShop (ent, HORDE_SHOP_FIRST);
+}
+
+
+/*
+=================
 Horde_RunFrame
 
 Called from G_RunFrame after every entity has thought and before the
@@ -624,8 +937,26 @@ void Horde_RunFrame (void)
 		break;
 
 	case HORDE_STATE_COUNTDOWN:
+		// Shop: walking away from the shop closes its menu
+		if (Horde_ShopTooFar (player))
+			PMenu_Close (player);
+
+		// Shop: the countdown holds while a menu is open
+		if (player->client->menu)
+		{
+			level.horde_next_time += FRAMETIME;
+			break;
+		}
 		if (level.time >= level.horde_next_time)
+		{
 			Horde_StartWave (player);
+			break;
+		}
+		if (level.time >= level.horde_shop_prompt && Horde_LookingAtShop (player))
+		{
+			gi.centerprintf (player, "Press E to open the shop");
+			level.horde_shop_prompt = level.time + 2;
+		}
 		break;
 
 	case HORDE_STATE_ACTIVE:

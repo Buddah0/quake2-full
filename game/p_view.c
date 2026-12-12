@@ -1080,7 +1080,11 @@ void ClientEndServerFrame (edict_t *ent)
 	// if the scoreboard is up, update it
 	if (ent->client->showscores && !(level.framenum & 31) )
 	{
-		DeathmatchScoreboardMessage (ent, ent->enemy);
+		// Shop: a menu also sets showscores; refresh it, not the scoreboard (ctf/p_view.c)
+		if (ent->client->menu)
+			PMenu_Do_Update (ent);
+		else
+			DeathmatchScoreboardMessage (ent, ent->enemy);
 		gi.unicast (ent, false);
 	}
 }

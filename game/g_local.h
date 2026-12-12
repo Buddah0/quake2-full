@@ -26,6 +26,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 // because we define the full size ones in this file
 #define	GAME_INCLUDE
 #include "game.h"
+#include "p_menu.h"	// Shop: CTF menus
 
 // the "gameversion" client command will print this plus compile date
 #define	GAMEVERSION	"baseq2"
@@ -365,6 +366,7 @@ typedef struct
 	float		horde_next_spawn;	// when the next monster may spawn
 	vec3_t		horde_spot_origin[HORDE_MAX_SPOTS];
 	vec3_t		horde_spot_angles[HORDE_MAX_SPOTS];
+	float		horde_shop_prompt;	// Shop: next time "Press E" may be shown
 } level_locals_t;
 
 
@@ -850,6 +852,7 @@ void Horde_Precache (void);
 void Horde_MoveStart (void);
 void Horde_LockDoor (edict_t *ent);
 void Horde_RunFrame (void);
+void Horde_Shop_f (edict_t *ent);
 void Horde_MonsterHit (edict_t *targ, edict_t *attacker);
 void Horde_MonsterKilled (edict_t *targ, edict_t *attacker);
 
@@ -934,6 +937,7 @@ struct gclient_s
 	qboolean	showhelp;
 	qboolean	showwelcome;		// Hud_Updates: the help layout is the welcome screen
 	qboolean	showhelpicon;
+	pmenuhnd_t	*menu;				// Shop: open menu (p_menu.c), NULL if none
 
 	int			ammo_index;
 

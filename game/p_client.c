@@ -527,6 +527,7 @@ void player_die (edict_t *self, edict_t *inflictor, edict_t *attacker, int damag
 		self->client->ps.pmove.pm_type = PM_DEAD;
 		ClientObituary (self, inflictor, attacker);
 		TossClientWeapon (self);
+		PMenu_Close (self);		// Shop
 		if (deathmatch->value)
 			Cmd_Help_f (self);		// show scores
 		else	// Horde_waves: a death ends the run
@@ -1120,6 +1121,8 @@ void PutClientInServer (edict_t *ent)
 	index = ent-g_edicts-1;
 	client = ent->client;
 
+	PMenu_Close (ent);	// Shop: no menu left open across a respawn or restart
+
 	// deathmatch wipes most client data every spawn
 	if (deathmatch->value)
 	{
@@ -1304,6 +1307,9 @@ spectator_respawn uses to send "spectator 0").
 
 Hud_Updates: TAB opens the horde help screen (F1 still works) and
 the inventory / weapon list moves from TAB to R.
+
+Shop: E opens the shop; [ ] or the mouse wheel move through a menu and
+ENTER picks (the stock invprev / invnext / invuse commands).
 ============
 */
 static void Weapons_StuffBinds (edict_t *ent)
@@ -1322,7 +1328,13 @@ static void Weapons_StuffBinds (edict_t *ent)
 		"bind 0 \"use M202 Flash\"\n"
 		"bind g \"use Frag Grenades\"\n"
 		"bind TAB \"cmd help\"\n"
-		"bind r \"inven\"\n");
+		"bind r \"inven\"\n"
+		"bind e \"cmd shop\"\n"
+		"bind [ \"invprev\"\n"
+		"bind ] \"invnext\"\n"
+		"bind MWHEELUP \"invprev\"\n"
+		"bind MWHEELDOWN \"invnext\"\n"
+		"bind ENTER \"invuse\"\n");
 	gi.unicast (ent, true);
 }
 

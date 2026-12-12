@@ -509,7 +509,10 @@ void ReadGame (char *filename)
 	fread (&game, sizeof(game), 1, f);
 	game.clients = gi.TagMalloc (game.maxclients * sizeof(game.clients[0]), TAG_GAME);
 	for (i=0 ; i<game.maxclients ; i++)
+	{
 		ReadClient (f, &game.clients[i]);
+		game.clients[i].menu = NULL;	// Shop: the saved pointer is stale
+	}
 
 	fclose (f);
 }

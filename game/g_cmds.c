@@ -71,6 +71,10 @@ void SelectNextItem (edict_t *ent, int itflags)
 
 	cl = ent->client;
 
+	if (cl->menu) {		// Shop: invnext moves the menu cursor (ctf/g_cmds.c)
+		PMenu_Next(ent);
+		return;
+	}
 	if (cl->chase_target) {
 		ChaseNext(ent);
 		return;
@@ -103,6 +107,10 @@ void SelectPrevItem (edict_t *ent, int itflags)
 
 	cl = ent->client;
 
+	if (cl->menu) {		// Shop: invprev moves the menu cursor (ctf/g_cmds.c)
+		PMenu_Prev(ent);
+		return;
+	}
 	if (cl->chase_target) {
 		ChasePrev(ent);
 		return;
@@ -473,6 +481,11 @@ void Cmd_Inven_f (edict_t *ent)
 	cl->showscores = false;
 	cl->showhelp = false;
 
+	if (cl->menu) {		// Shop: the inventory key closes a menu (ctf/g_cmds.c)
+		PMenu_Close(ent);
+		return;
+	}
+
 	if (cl->showinventory)
 	{
 		cl->showinventory = false;
@@ -497,6 +510,11 @@ Cmd_InvUse_f
 void Cmd_InvUse_f (edict_t *ent)
 {
 	gitem_t		*it;
+
+	if (ent->client->menu) {	// Shop: invuse picks the menu line (ctf/g_cmds.c)
+		PMenu_Select(ent);
+		return;
+	}
 
 	ValidateSelectedItem (ent);
 
@@ -662,6 +680,7 @@ Cmd_PutAway_f
 */
 void Cmd_PutAway_f (edict_t *ent)
 {
+	PMenu_Close (ent);	// Shop: ESC closes a menu
 	ent->client->showscores = false;
 	ent->client->showhelp = false;
 	ent->client->showinventory = false;
@@ -983,6 +1002,8 @@ void ClientCommand (edict_t *ent)
 		Cmd_Kill_f (ent);
 	else if (Q_stricmp (cmd, "putaway") == 0)
 		Cmd_PutAway_f (ent);
+	else if (Q_stricmp (cmd, "shop") == 0)	// Shop: E
+		Horde_Shop_f (ent);
 	else if (Q_stricmp (cmd, "wave") == 0)
 		Cmd_Wave_f (ent);
 	else if (Q_stricmp(cmd, "playerlist") == 0)
