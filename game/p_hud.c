@@ -314,7 +314,8 @@ void HelpComputer (edict_t *ent)
 		"xv 0 yv 96 cstring \"Defeat all enemies\nSurvive %i waves\" "
 		"xv 0 yv 120 cstring \"SHOP: between waves, aim at the\nglowing pack and press E\n"
 			"[ ] or mouse wheel to pick, ENTER to buy\" "	// Shop
-		"xv 0 yv 152 cstring2 \"Press TAB or ESC to close\" ",
+		"xv 0 yv 152 cstring \"U: gun upgrades between waves\" "	// GunTree
+		"xv 0 yv 168 cstring2 \"Press TAB or ESC to close\" ",
 		HORDE_NUM_WAVES);
 
 	gi.WriteByte (svc_layout);

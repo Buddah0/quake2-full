@@ -305,6 +305,13 @@ typedef struct
 #define HORDE_MAX_SPOTS			64	// map monster positions kept as spawn spots
 #define HORDE_START_POINTS		500	// points at the start of a run
 
+// GunTree: upgrade lines, client->pers.horde_upgrades[] (level 0-3 each)
+#define HORDE_TREE_M1911		0
+#define HORDE_TREE_ITHACA		1
+#define HORDE_TREE_MP5K			2
+#define HORDE_TREE_GUNS			3
+#define HORDE_TREE_TIERS		3
+
 // Horde_waves: game-side HUD stats (q_shared.h uses 0-17, MAX_STATS is 32)
 #define STAT_HORDE_WAVE			18
 #define STAT_HORDE_LEFT			19
@@ -756,7 +763,7 @@ void ThrowDebris (edict_t *self, char *modelname, float speed, vec3_t origin);
 qboolean fire_hit (edict_t *self, vec3_t aim, int damage, int kick);
 void fire_bullet (edict_t *self, vec3_t start, vec3_t aimdir, int damage, int kick, int hspread, int vspread, int mod);
 void fire_shotgun (edict_t *self, vec3_t start, vec3_t aimdir, int damage, int kick, int hspread, int vspread, int count, int mod);
-void fire_blaster (edict_t *self, vec3_t start, vec3_t aimdir, int damage, int speed, int effect, qboolean hyper);
+edict_t *fire_blaster (edict_t *self, vec3_t start, vec3_t aimdir, int damage, int speed, int effect, qboolean hyper);	// GunTree: returns the bolt
 void fire_grenade (edict_t *self, vec3_t start, vec3_t aimdir, int damage, int speed, float timer, float damage_radius);
 void fire_grenade2 (edict_t *self, vec3_t start, vec3_t aimdir, int damage, int speed, float timer, float damage_radius, qboolean held);
 void fire_rocket (edict_t *self, vec3_t start, vec3_t dir, int damage, int speed, float damage_radius, int radius_damage);
@@ -853,6 +860,8 @@ void Horde_MoveStart (void);
 void Horde_LockDoor (edict_t *ent);
 void Horde_RunFrame (void);
 void Horde_Shop_f (edict_t *ent);
+void Horde_Upgrades_f (edict_t *ent);
+int Horde_UpgradeLevel (edict_t *ent, int gun);
 void Horde_MonsterHit (edict_t *targ, edict_t *attacker);
 void Horde_MonsterKilled (edict_t *targ, edict_t *attacker);
 
@@ -906,6 +915,7 @@ typedef struct
 	qboolean	spectator;			// client is a spectator
 
 	int			horde_points;		// Horde_waves: COD-style points for the shop
+	int			horde_upgrades[HORDE_TREE_GUNS];	// GunTree: tiers bought per gun
 } client_persistant_t;
 
 // client data that stays across deathmatch respawns

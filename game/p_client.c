@@ -1310,6 +1310,8 @@ the inventory / weapon list moves from TAB to R.
 
 Shop: E opens the shop; [ ] or the mouse wheel move through a menu and
 ENTER picks (the stock invprev / invnext / invuse commands).
+
+GunTree: U opens the gun upgrade menu.
 ============
 */
 static void Weapons_StuffBinds (edict_t *ent)
@@ -1330,6 +1332,7 @@ static void Weapons_StuffBinds (edict_t *ent)
 		"bind TAB \"cmd help\"\n"
 		"bind r \"inven\"\n"
 		"bind e \"cmd shop\"\n"
+		"bind u \"cmd upgrades\"\n"
 		"bind [ \"invprev\"\n"
 		"bind ] \"invnext\"\n"
 		"bind MWHEELUP \"invprev\"\n"

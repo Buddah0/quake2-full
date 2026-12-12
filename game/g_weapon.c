@@ -339,10 +339,24 @@ void blaster_touch (edict_t *self, edict_t *other, cplane_t *plane, csurface_t *
 		gi.multicast (self->s.origin, MULTICAST_PVS);
 	}
 
+	// GunTree: M1911 Explosive Rounds set a radius; splash the way rocket_touch does
+	if (self->dmg_radius)
+	{
+		vec3_t	origin;
+
+		VectorMA (self->s.origin, -0.02, self->velocity, origin);
+		T_RadiusDamage (self, self->owner, self->radius_dmg, other, self->dmg_radius, MOD_R_SPLASH);
+
+		gi.WriteByte (svc_temp_entity);
+		gi.WriteByte (TE_EXPLOSION1);
+		gi.WritePosition (origin);
+		gi.multicast (self->s.origin, MULTICAST_PHS);
+	}
+
 	G_FreeEdict (self);
 }
 
-void fire_blaster (edict_t *self, vec3_t start, vec3_t dir, int damage, int speed, int effect, qboolean hyper)
+edict_t *fire_blaster (edict_t *self, vec3_t start, vec3_t dir, int damage, int speed, int effect, qboolean hyper)
 {
 	edict_t	*bolt;
 	trace_t	tr;
@@ -386,7 +400,9 @@ void fire_blaster (edict_t *self, vec3_t start, vec3_t dir, int damage, int spee
 	{
 		VectorMA (bolt->s.origin, -10, dir, bolt->s.origin);
 		bolt->touch (bolt, tr.ent, NULL, NULL);
+		return NULL;	// GunTree: the touch already freed it
 	}
+	return bolt;		// GunTree: so the M1911 upgrade can make it explosive
 }	
 
 

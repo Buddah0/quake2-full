@@ -813,11 +813,12 @@ BLASTER / HYPERBLASTER
 ======================================================================
 */
 
-void Blaster_Fire (edict_t *ent, vec3_t g_offset, int damage, qboolean hyper, int effect)
+edict_t *Blaster_Fire (edict_t *ent, vec3_t g_offset, int damage, qboolean hyper, int effect)	// GunTree: returns the bolt
 {
 	vec3_t	forward, right;
 	vec3_t	start;
 	vec3_t	offset;
+	edict_t	*bolt;
 
 	if (is_quad)
 		damage *= 4;
@@ -829,7 +830,7 @@ void Blaster_Fire (edict_t *ent, vec3_t g_offset, int damage, qboolean hyper, in
 	VectorScale (forward, -2, ent->client->kick_origin);
 	ent->client->kick_angles[0] = -1;
 
-	fire_blaster (ent, start, forward, damage, 1000, effect, hyper);
+	bolt = fire_blaster (ent, start, forward, damage, 1000, effect, hyper);
 
 	// send muzzle flash
 	gi.WriteByte (svc_muzzleflash);
@@ -841,19 +842,33 @@ void Blaster_Fire (edict_t *ent, vec3_t g_offset, int damage, qboolean hyper, in
 	gi.multicast (ent->s.origin, MULTICAST_PVS);
 
 	PlayerNoise(ent, start, PNOISE_WEAPON);
+	return bolt;
 }
 
 
 void Weapon_Blaster_Fire (edict_t *ent)
 {
 	int		damage;
+	int		tier;
+	edict_t	*bolt;
+
+	tier = Horde_UpgradeLevel (ent, HORDE_TREE_M1911);	// GunTree, 0 in deathmatch
 
 	if (deathmatch->value)
 		damage = 15;
 	else
 		damage = 20;	// Weapons_theme: M1911 .45 (stock blaster SP was 10)
-	Blaster_Fire (ent, vec3_origin, damage, false, EF_BLASTER);
+	if (tier >= 1)
+		damage = 30;	// GunTree T1: Hollow Points
+	bolt = Blaster_Fire (ent, vec3_origin, damage, false, EF_BLASTER);
+	if (tier >= 3 && bolt)
+	{
+		bolt->dmg_radius = 80;	// GunTree T3: Explosive Rounds (blaster_touch)
+		bolt->radius_dmg = 40;
+	}
 	ent->client->ps.gunframe++;
+	if (tier >= 2)
+		ent->client->ps.gunframe += 2;	// GunTree T2: Rapid Fire, skips to the last fire frame (8)
 }
 
 void Weapon_Blaster (edict_t *ent)
@@ -959,6 +974,13 @@ void Machinegun_Fire (edict_t *ent)
 	int			damage = 8;
 	int			kick = 2;
 	vec3_t		offset;
+	int			tier;
+	int			spread_scale;
+
+	tier = Horde_UpgradeLevel (ent, HORDE_TREE_MP5K);	// GunTree, 0 in deathmatch
+	if (tier >= 1)
+		damage = 12;	// GunTree T1: Heavy Rounds
+	spread_scale = (tier >= 2) ? 2 : 1;	// GunTree T2: Stabilizer halves the spread
 
 	if (!(ent->client->buttons & BUTTON_ATTACK))
 	{
@@ -999,7 +1021,7 @@ void Machinegun_Fire (edict_t *ent)
 	ent->client->kick_angles[0] = ent->client->machinegun_shots * -1.5;
 
 	// raise the gun as it is firing
-	if (!deathmatch->value)
+	if (!deathmatch->value && tier < 2)	// GunTree T2: Stabilizer, no climb
 	{
 		ent->client->machinegun_shots++;
 		if (ent->client->machinegun_shots > 9)
@@ -1011,7 +1033,9 @@ void Machinegun_Fire (edict_t *ent)
 	AngleVectors (angles, forward, right, NULL);
 	VectorSet(offset, 0, 8, ent->viewheight-8);
 	P_ProjectSource (ent->client, ent->s.origin, offset, forward, right, start);
-	fire_bullet (ent, start, forward, damage, kick, DEFAULT_BULLET_HSPREAD, DEFAULT_BULLET_VSPREAD, MOD_MACHINEGUN);
+	fire_bullet (ent, start, forward, damage, kick, DEFAULT_BULLET_HSPREAD / spread_scale, DEFAULT_BULLET_VSPREAD / spread_scale, MOD_MACHINEGUN);
+	if (tier >= 3)	// GunTree T3: Double Tap, a second bullet for the same ammo
+		fire_bullet (ent, start, forward, damage, kick, DEFAULT_BULLET_HSPREAD / spread_scale, DEFAULT_BULLET_VSPREAD / spread_scale, MOD_MACHINEGUN);
 
 	gi.WriteByte (svc_muzzleflash);
 	gi.WriteShort (ent-g_edicts);
@@ -1188,6 +1212,12 @@ void weapon_shotgun_fire (edict_t *ent)
 	vec3_t		offset;
 	int			damage = 6;	// Weapons_theme: Ithaca 37 pellets (stock 4)
 	int			kick = 8;
+	int			tier;
+	int			spread, count;
+
+	tier = Horde_UpgradeLevel (ent, HORDE_TREE_ITHACA);	// GunTree, 0 in deathmatch
+	spread = (tier >= 1) ? 250 : 500;	// GunTree T1: Tight Choke
+	count = (tier >= 2) ? 18 : DEFAULT_SHOTGUN_COUNT;	// GunTree T2: Buckshot
 
 	if (ent->client->ps.gunframe == 9)
 	{
@@ -1212,7 +1242,7 @@ void weapon_shotgun_fire (edict_t *ent)
 	if (deathmatch->value)
 		fire_shotgun (ent, start, forward, damage, kick, 500, 500, DEFAULT_DEATHMATCH_SHOTGUN_COUNT, MOD_SHOTGUN);
 	else
-		fire_shotgun (ent, start, forward, damage, kick, 500, 500, DEFAULT_SHOTGUN_COUNT, MOD_SHOTGUN);
+		fire_shotgun (ent, start, forward, damage, kick, spread, spread, count, MOD_SHOTGUN);
 
 	// send muzzle flash
 	gi.WriteByte (svc_muzzleflash);
@@ -1221,6 +1251,8 @@ void weapon_shotgun_fire (edict_t *ent)
 	gi.multicast (ent->s.origin, MULTICAST_PVS);
 
 	ent->client->ps.gunframe++;
+	if (tier >= 3)
+		ent->client->ps.gunframe = 14;	// GunTree T3: Fast Pump, cuts the pump short
 	PlayerNoise(ent, start, PNOISE_WEAPON);
 
 	if (! ( (int)dmflags->value & DF_INFINITE_AMMO ) )

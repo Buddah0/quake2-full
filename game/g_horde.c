@@ -17,6 +17,9 @@ Single player horde mode:
     press E to open a menu (the CTF menus in p_menu.c) and spend points
     on weapons, or on an ammo refill for one already owned. The
     countdown pauses while the menu is open.
+  - GunTree: U opens the upgrade menu between waves. The M1911, Ithaca
+    37 and MP5K each have 3 tiers bought in order (client->pers.
+    horde_upgrades); p_weapon.c reads them with Horde_UpgradeLevel.
 
 All wave state lives in level_locals_t (level.horde_*). It holds no
 pointers, so savegames write and read it with the rest of "level".
@@ -71,6 +74,25 @@ static const horde_shop_item_t horde_shop_items[] =
 	{ "ammo_grenades",			250 }	// Frag Grenades
 };
 #define HORDE_SHOP_NUM_ITEMS	(sizeof(horde_shop_items) / sizeof(horde_shop_items[0]))
+
+// GunTree
+#define HORDE_TREE_FIRST		3		// menu line of the first gun header (see Horde_OpenUpgrades)
+#define HORDE_TREE_LINES		(1 + HORDE_TREE_TIERS)	// header + tiers per gun
+
+static const int horde_tree_costs[HORDE_TREE_TIERS] = { 250, 500, 750 };
+
+typedef struct
+{
+	char	*classname;					// the gun's itemlist entry
+	char	*tiers[HORDE_TREE_TIERS];	// names shown in the menu
+} horde_tree_gun_t;
+
+static const horde_tree_gun_t horde_tree_guns[HORDE_TREE_GUNS] =
+{
+	{ "weapon_blaster",		{"Hollow Points", "Rapid Fire", "Explosive Rnds"} },	// HORDE_TREE_M1911
+	{ "weapon_shotgun",		{"Tight Choke", "Buckshot", "Fast Pump"} },				// HORDE_TREE_ITHACA
+	{ "weapon_machinegun",	{"Heavy Rounds", "Stabilizer", "Double Tap"} }			// HORDE_TREE_MP5K
+};
 
 typedef struct
 {
@@ -891,6 +913,169 @@ void Horde_Shop_f (edict_t *ent)
 	}
 
 	Horde_OpenShop (ent, HORDE_SHOP_FIRST);
+}
+
+
+/*
+=================
+Horde_UpgradeLevel
+
+GunTree: tiers bought for a gun (HORDE_TREE_*), always 0 in deathmatch.
+=================
+*/
+int Horde_UpgradeLevel (edict_t *ent, int gun)
+{
+	if (deathmatch->value || !ent->client || gun < 0 || gun >= HORDE_TREE_GUNS)
+		return 0;
+	return ent->client->pers.horde_upgrades[gun];
+}
+
+static void Horde_UpgradeSelect (edict_t *ent, pmenuhnd_t *hnd);
+
+/*
+=================
+Horde_OpenUpgrades
+
+GunTree: same menu building as Horde_OpenShop. Each gun gets a green
+header line and one line per tier with its cost, or OWNED.
+=================
+*/
+static void Horde_OpenUpgrades (edict_t *ent, int cur)
+{
+	pmenu_t		menu[HORDE_TREE_FIRST + HORDE_TREE_GUNS * HORDE_TREE_LINES + 2];
+	char		text[HORDE_TREE_FIRST + HORDE_TREE_GUNS * HORDE_TREE_LINES + 2][32];
+	gitem_t		*it;
+	int			g, t, n;
+	char		name[24];
+
+	memset (menu, 0, sizeof(menu));
+	n = 0;
+
+	menu[n].text = "*GUN UPGRADES";
+	menu[n++].align = PMENU_ALIGN_CENTER;
+	Com_sprintf (text[n], sizeof(text[n]), "Points: %i", ent->client->pers.horde_points);
+	menu[n].text = text[n];
+	menu[n++].align = PMENU_ALIGN_CENTER;
+	n++;	// blank
+
+	for (g = 0; g < HORDE_TREE_GUNS; g++)
+	{
+		it = FindItemByClassname (horde_tree_guns[g].classname);
+		Com_sprintf (text[n], sizeof(text[n]), "*%s", it->pickup_name);	// * = green
+		menu[n].text = text[n];
+		menu[n++].align = PMENU_ALIGN_LEFT;
+
+		for (t = 0; t < HORDE_TREE_TIERS; t++, n++)
+		{
+			Com_sprintf (name, sizeof(name), " %s", horde_tree_guns[g].tiers[t]);
+			if (ent->client->pers.horde_upgrades[g] > t)
+				Com_sprintf (text[n], sizeof(text[n]), "%-16s%5s", name, "OWNED");
+			else
+				Com_sprintf (text[n], sizeof(text[n]), "%-16s%5i", name, horde_tree_costs[t]);
+			menu[n].text = text[n];
+			menu[n].align = PMENU_ALIGN_LEFT;
+			menu[n].SelectFunc = Horde_UpgradeSelect;
+		}
+	}
+
+	n++;	// blank
+	menu[n].text = "Close";
+	menu[n].align = PMENU_ALIGN_LEFT;
+	menu[n++].SelectFunc = Horde_ShopClose;
+
+	ent->client->showhelp = false;
+	ent->client->showwelcome = false;
+	ent->client->showinventory = false;
+	PMenu_Open (ent, menu, cur, n, NULL);
+}
+
+/*
+=================
+Horde_UpgradeSelect
+
+GunTree: ENTER on a tier line. The gun must be owned, the tier must be
+the next one, and the points must be there.
+=================
+*/
+static void Horde_UpgradeSelect (edict_t *ent, pmenuhnd_t *hnd)
+{
+	gitem_t		*it;
+	int			cur, g, t, cost;
+
+	cur = hnd->cur;
+	if (cur < HORDE_TREE_FIRST || cur >= HORDE_TREE_FIRST + HORDE_TREE_GUNS * HORDE_TREE_LINES)
+		return;
+	g = (cur - HORDE_TREE_FIRST) / HORDE_TREE_LINES;
+	t = (cur - HORDE_TREE_FIRST) % HORDE_TREE_LINES - 1;	// -1 is the header line
+	if (t < 0)
+		return;
+	if (level.horde_state != HORDE_STATE_COUNTDOWN)
+	{
+		PMenu_Close (ent);
+		return;
+	}
+
+	it = FindItemByClassname (horde_tree_guns[g].classname);
+	cost = horde_tree_costs[t];
+
+	if (ent->client->pers.horde_upgrades[g] > t)
+	{
+		gi.cprintf (ent, PRINT_HIGH, "%s is already owned\n", horde_tree_guns[g].tiers[t]);
+		return;
+	}
+	if (!ent->client->pers.inventory[ITEM_INDEX(it)])
+	{
+		gi.cprintf (ent, PRINT_HIGH, "Buy the %s from the shop first\n", it->pickup_name);
+		gi.sound (ent, CHAN_ITEM, gi.soundindex ("misc/keytry.wav"), 1, ATTN_NORM, 0);
+		return;
+	}
+	if (ent->client->pers.horde_upgrades[g] < t)
+	{
+		gi.cprintf (ent, PRINT_HIGH, "Buy tier %i first\n", ent->client->pers.horde_upgrades[g] + 1);
+		gi.sound (ent, CHAN_ITEM, gi.soundindex ("misc/keytry.wav"), 1, ATTN_NORM, 0);
+		return;
+	}
+	if (ent->client->pers.horde_points < cost)
+	{
+		gi.cprintf (ent, PRINT_HIGH, "Not enough points for %s\n", horde_tree_guns[g].tiers[t]);
+		gi.sound (ent, CHAN_ITEM, gi.soundindex ("misc/keytry.wav"), 1, ATTN_NORM, 0);
+		return;
+	}
+
+	ent->client->pers.horde_points -= cost;
+	ent->client->pers.horde_upgrades[g] = t + 1;
+	gi.sound (ent, CHAN_ITEM, gi.soundindex ("misc/am_pkup.wav"), 1, ATTN_NORM, 0);
+	gi.cprintf (ent, PRINT_HIGH, "Upgraded %s: %s for %i points\n", it->pickup_name, horde_tree_guns[g].tiers[t], cost);
+
+	PMenu_Close (ent);
+	Horde_OpenUpgrades (ent, cur);	// redraw points and the OWNED line
+}
+
+/*
+=================
+Horde_Upgrades_f
+
+GunTree: the "upgrades" command (U). Toggles the upgrade menu, which
+opens anywhere but only between waves.
+=================
+*/
+void Horde_Upgrades_f (edict_t *ent)
+{
+	if (deathmatch->value || !ent->client || ent->health <= 0)
+		return;
+
+	if (ent->client->menu)
+	{
+		PMenu_Close (ent);
+		return;
+	}
+	if (level.horde_state != HORDE_STATE_COUNTDOWN)
+	{
+		gi.centerprintf (ent, "Upgrades open between waves");
+		return;
+	}
+
+	Horde_OpenUpgrades (ent, HORDE_TREE_FIRST + 1);
 }
 
 
