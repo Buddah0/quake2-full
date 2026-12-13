@@ -312,11 +312,20 @@ typedef struct
 #define HORDE_TREE_GUNS			3
 #define HORDE_TREE_TIERS		3
 
+// Perks: client->pers.horde_perks[] (1 = owned), table in g_horde.c
+#define HORDE_PERK_LASTCHANCE	0	// get back up instead of dying (p_client.c player_die)
+#define HORDE_PERK_QUICKDRAW	1	// +50% damage (g_combat.c T_Damage)
+#define HORDE_PERK_SLEIGHT		2	// 2x faster weapon switch (p_weapon.c Weapon_Generic)
+#define HORDE_PERK_STAMINA		3	// run 300 instead of 240 (Horde_StuffSpeed)
+#define HORDE_PERK_BLOODOATH	4	// 10 s invincible at each wave start (Horde_StartWave)
+#define HORDE_NUM_PERKS			5
+
 // Horde_waves: game-side HUD stats (q_shared.h uses 0-17, MAX_STATS is 32)
 #define STAT_HORDE_WAVE			18
 #define STAT_HORDE_LEFT			19
 #define STAT_HORDE_TIMER		20
 #define STAT_HORDE_POINTS		21
+#define STAT_HORDE_PERK_FIRST	22	// Perks: 22-26, 1 when that perk is owned
 
 //
 // this structure is cleared as each map is entered
@@ -862,6 +871,10 @@ void Horde_RunFrame (void);
 void Horde_Shop_f (edict_t *ent);
 void Horde_Upgrades_f (edict_t *ent);
 int Horde_UpgradeLevel (edict_t *ent, int gun);
+void Horde_Perks_f (edict_t *ent);
+int Horde_HasPerk (edict_t *ent, int perk);
+void Horde_StuffSpeed (edict_t *ent);
+qboolean Horde_LastChance (edict_t *self);
 void Horde_MonsterHit (edict_t *targ, edict_t *attacker);
 void Horde_MonsterKilled (edict_t *targ, edict_t *attacker);
 
@@ -916,6 +929,7 @@ typedef struct
 
 	int			horde_points;		// Horde_waves: COD-style points for the shop
 	int			horde_upgrades[HORDE_TREE_GUNS];	// GunTree: tiers bought per gun
+	int			horde_perks[HORDE_NUM_PERKS];		// Perks: 1 = owned
 } client_persistant_t;
 
 // client data that stays across deathmatch respawns

@@ -410,6 +410,11 @@ void T_Damage (edict_t *targ, edict_t *inflictor, edict_t *attacker, vec3_t dir,
 			damage = 1;
 	}
 
+	// Perks: Quick Draw, +50% on everything the player hits (direct and
+	// splash, T_RadiusDamage comes through here too); self damage stays normal
+	if (attacker && attacker->client && targ != attacker && Horde_HasPerk (attacker, HORDE_PERK_QUICKDRAW))
+		damage = damage * 3 / 2;
+
 	client = targ->client;
 
 	if (dflags & DAMAGE_BULLET)

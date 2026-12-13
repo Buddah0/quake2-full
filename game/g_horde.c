@@ -20,6 +20,9 @@ Single player horde mode:
   - GunTree: U opens the upgrade menu between waves. The M1911, Ithaca
     37 and MP5K each have 3 tiers bought in order (client->pers.
     horde_upgrades); p_weapon.c reads them with Horde_UpgradeLevel.
+  - Perks: P opens the perk menu between waves. 5 passive perks
+    (client->pers.horde_perks), read with Horde_HasPerk where each
+    effect lives; they are lost on death/restart like everything in pers.
 
 All wave state lives in level_locals_t (level.horde_*). It holds no
 pointers, so savegames write and read it with the rest of "level".
@@ -92,6 +95,28 @@ static const horde_tree_gun_t horde_tree_guns[HORDE_TREE_GUNS] =
 	{ "weapon_blaster",		{"Hollow Points", "Rapid Fire", "Explosive Rnds"} },	// HORDE_TREE_M1911
 	{ "weapon_shotgun",		{"Tight Choke", "Buckshot", "Fast Pump"} },				// HORDE_TREE_ITHACA
 	{ "weapon_machinegun",	{"Heavy Rounds", "Stabilizer", "Double Tap"} }			// HORDE_TREE_MP5K
+};
+
+// Perks
+#define HORDE_PERK_FIRST		3		// menu line of the first perk (see Horde_OpenPerks)
+#define HORDE_LASTCHANCE_HEALTH	50		// health after Last Chance gets you up
+#define HORDE_LASTCHANCE_FRAMES	30		// 3 s of invulnerability after it
+#define HORDE_BLOODOATH_FRAMES	100		// 10 s of invulnerability at each wave start
+
+typedef struct
+{
+	char	*name;		// menu, HUD (g_spawn.c statusbar) and messages
+	int		cost;
+	char	*effect;	// shown in the "Bought" message
+} horde_perk_t;
+
+static const horde_perk_t horde_perks[HORDE_NUM_PERKS] =
+{
+	{ "Last Chance",		500,	"get back up once instead of dying" },	// HORDE_PERK_LASTCHANCE
+	{ "Quick Draw",			750,	"+50% damage" },						// HORDE_PERK_QUICKDRAW
+	{ "Sleight of Hand",	750,	"2x faster weapon switch" },			// HORDE_PERK_SLEIGHT
+	{ "Stamina Up",			1000,	"faster movement" },					// HORDE_PERK_STAMINA
+	{ "Blood Oath",			2000,	"10 s invincible at each wave start" }	// HORDE_PERK_BLOODOATH
 };
 
 typedef struct
@@ -217,6 +242,10 @@ void Horde_Precache (void)
 	gi.modelindex (HORDE_SHOP_MODEL);
 	gi.soundindex ("misc/am_pkup.wav");
 	gi.soundindex ("misc/keytry.wav");
+
+	// Perks: Last Chance and Blood Oath use the stock invulnerability
+	// (p_invulnerability HUD icon, protect sounds)
+	PrecacheItem (FindItem ("Invulnerability"));
 
 	level.total_monsters = total_monsters;
 
@@ -645,6 +674,7 @@ Horde_StartWave
 static void Horde_StartWave (edict_t *player)
 {
 	const horde_wave_t	*w;
+	int					oath;
 
 	level.horde_wave++;
 	w = &horde_waves[level.horde_wave - 1];
@@ -653,10 +683,20 @@ static void Horde_StartWave (edict_t *player)
 	level.horde_next_spawn = level.time;
 	level.horde_state = HORDE_STATE_ACTIVE;
 
+	// Perks: Blood Oath, the stock invulnerability for the wave's first
+	// 10 s (T_Damage blocks the damage; p_view.c/p_hud.c do the glow,
+	// tint, 3 s warning sound and HUD timer)
+	oath = Horde_HasPerk (player, HORDE_PERK_BLOODOATH);
+	if (oath && player->client->invincible_framenum < level.framenum + HORDE_BLOODOATH_FRAMES)
+	{
+		player->client->invincible_framenum = level.framenum + HORDE_BLOODOATH_FRAMES;
+		gi.sound (player, CHAN_ITEM, gi.soundindex ("items/protect.wav"), 1, ATTN_NORM, 0);
+	}
+
 	if (w->boss)
-		gi.centerprintf (player, "BOSS WAVE: TANK COMMANDER");
+		gi.centerprintf (player, "BOSS WAVE: TANK COMMANDER%s", oath ? "\nBlood Oath: 10 s invincible" : "");
 	else
-		gi.centerprintf (player, "WAVE %i", level.horde_wave);
+		gi.centerprintf (player, "WAVE %i%s", level.horde_wave, oath ? "\nBlood Oath: 10 s invincible" : "");
 }
 
 /*
@@ -1076,6 +1116,209 @@ void Horde_Upgrades_f (edict_t *ent)
 	}
 
 	Horde_OpenUpgrades (ent, HORDE_TREE_FIRST + 1);
+}
+
+
+/*
+=================
+Horde_HasPerk
+
+Perks: 1 when the perk is owned, always 0 in deathmatch.
+=================
+*/
+int Horde_HasPerk (edict_t *ent, int perk)
+{
+	if (deathmatch->value || !ent || !ent->client || perk < 0 || perk >= HORDE_NUM_PERKS)
+		return 0;
+	return ent->client->pers.horde_perks[perk] ? 1 : 0;
+}
+
+/*
+=================
+Horde_StuffSpeed
+
+Perks: Stamina Up. The engine caps run speed at pm_maxspeed (300,
+qcommon/pmove.c), and the client predicts with the same pmove, so the
+game DLL can't raise the cap without the view stuttering. Instead the
+run speed is set on the client, which builds each move as
+cl_forwardspeed / cl_sidespeed x 2 when running (cl_input.c
+CL_BaseMove): 120 runs at 240, 150 at the 300 cap. cl_run 1 makes
+running the default (Shift walks). The speed cvars aren't archived;
+cl_run is, to kazam\config.cfg. Same svc_stufftext as Weapons_StuffBinds.
+Called from ClientBegin (new game, restart, savegame load) and when the
+perk is bought.
+=================
+*/
+void Horde_StuffSpeed (edict_t *ent)
+{
+	int		speed;
+
+	if (deathmatch->value || !ent->client)
+		return;
+
+	speed = Horde_HasPerk (ent, HORDE_PERK_STAMINA) ? 150 : 120;
+
+	gi.WriteByte (svc_stufftext);
+	gi.WriteString (va ("cl_run 1\ncl_forwardspeed %i\ncl_sidespeed %i\n", speed, speed));
+	gi.unicast (ent, true);
+}
+
+/*
+=================
+Horde_LastChance
+
+Perks: Last Chance. Called first thing in player_die, before the
+death path changes anything (inventory, GAME OVER, pm_type). With the
+perk the player gets straight back up instead: the perk is used up (it
+can be bought again next break), health goes to 50, and 3 s of the
+stock invulnerability (glow, tint, HUD timer) give time to get clear.
+T_Damage set FL_NO_KNOCKBACK on the "corpse" before Killed, so that is
+undone. The console "kill" (MOD_SUICIDE) still kills.
+=================
+*/
+qboolean Horde_LastChance (edict_t *self)
+{
+	gclient_t	*client;
+
+	client = self->client;
+	if (deathmatch->value || !client || self->deadflag)
+		return false;
+	if (!client->pers.horde_perks[HORDE_PERK_LASTCHANCE] || meansOfDeath == MOD_SUICIDE)
+		return false;
+
+	client->pers.horde_perks[HORDE_PERK_LASTCHANCE] = 0;
+	self->health = HORDE_LASTCHANCE_HEALTH;
+	self->flags &= ~FL_NO_KNOCKBACK;
+	if (client->invincible_framenum < level.framenum + HORDE_LASTCHANCE_FRAMES)
+		client->invincible_framenum = level.framenum + HORDE_LASTCHANCE_FRAMES;	// Blood Oath may already be longer
+
+	gi.sound (self, CHAN_ITEM, gi.soundindex ("items/protect.wav"), 1, ATTN_NORM, 0);
+	gi.centerprintf (self, "LAST CHANCE!\nBack on your feet");
+	return true;
+}
+
+static void Horde_PerkSelect (edict_t *ent, pmenuhnd_t *hnd);
+
+/*
+=================
+Horde_OpenPerks
+
+Perks: same menu building as Horde_OpenShop, one line per perk with
+its cost, or OWNED.
+=================
+*/
+static void Horde_OpenPerks (edict_t *ent, int cur)
+{
+	pmenu_t		menu[HORDE_PERK_FIRST + HORDE_NUM_PERKS + 2];
+	char		text[HORDE_PERK_FIRST + HORDE_NUM_PERKS + 2][32];
+	int			i, n;
+
+	memset (menu, 0, sizeof(menu));
+	n = 0;
+
+	menu[n].text = "*PERKS";
+	menu[n++].align = PMENU_ALIGN_CENTER;
+	Com_sprintf (text[n], sizeof(text[n]), "Points: %i", ent->client->pers.horde_points);
+	menu[n].text = text[n];
+	menu[n++].align = PMENU_ALIGN_CENTER;
+	n++;	// blank
+
+	for (i = 0; i < HORDE_NUM_PERKS; i++, n++)
+	{
+		if (ent->client->pers.horde_perks[i])
+			Com_sprintf (text[n], sizeof(text[n]), "%-16s%5s", horde_perks[i].name, "OWNED");
+		else
+			Com_sprintf (text[n], sizeof(text[n]), "%-16s%5i", horde_perks[i].name, horde_perks[i].cost);
+		menu[n].text = text[n];
+		menu[n].align = PMENU_ALIGN_LEFT;
+		menu[n].SelectFunc = Horde_PerkSelect;
+	}
+
+	n++;	// blank
+	menu[n].text = "Close";
+	menu[n].align = PMENU_ALIGN_LEFT;
+	menu[n++].SelectFunc = Horde_ShopClose;
+
+	ent->client->showhelp = false;
+	ent->client->showwelcome = false;
+	ent->client->showinventory = false;
+	PMenu_Open (ent, menu, cur, n, NULL);
+}
+
+/*
+=================
+Horde_PerkSelect
+
+Perks: ENTER on a perk line. It must not be owned already and the
+points must be there.
+=================
+*/
+static void Horde_PerkSelect (edict_t *ent, pmenuhnd_t *hnd)
+{
+	const horde_perk_t	*perk;
+	int					cur, p;
+
+	cur = hnd->cur;
+	if (cur < HORDE_PERK_FIRST || cur >= HORDE_PERK_FIRST + HORDE_NUM_PERKS)
+		return;
+	if (level.horde_state != HORDE_STATE_COUNTDOWN)
+	{
+		PMenu_Close (ent);
+		return;
+	}
+
+	p = cur - HORDE_PERK_FIRST;
+	perk = &horde_perks[p];
+
+	if (ent->client->pers.horde_perks[p])
+	{
+		gi.cprintf (ent, PRINT_HIGH, "%s is already owned\n", perk->name);
+		gi.sound (ent, CHAN_ITEM, gi.soundindex ("misc/keytry.wav"), 1, ATTN_NORM, 0);
+		return;
+	}
+	if (ent->client->pers.horde_points < perk->cost)
+	{
+		gi.cprintf (ent, PRINT_HIGH, "Not enough points for %s\n", perk->name);
+		gi.sound (ent, CHAN_ITEM, gi.soundindex ("misc/keytry.wav"), 1, ATTN_NORM, 0);
+		return;
+	}
+
+	ent->client->pers.horde_points -= perk->cost;
+	ent->client->pers.horde_perks[p] = 1;
+	if (p == HORDE_PERK_STAMINA)
+		Horde_StuffSpeed (ent);	// faster from now on
+	gi.sound (ent, CHAN_ITEM, gi.soundindex ("misc/am_pkup.wav"), 1, ATTN_NORM, 0);
+	gi.cprintf (ent, PRINT_HIGH, "Bought %s: %s for %i points\n", perk->name, perk->effect, perk->cost);
+
+	PMenu_Close (ent);
+	Horde_OpenPerks (ent, cur);	// redraw points and the OWNED line
+}
+
+/*
+=================
+Horde_Perks_f
+
+Perks: the "perks" command (P). Toggles the perk menu, which opens
+anywhere but only between waves (same rules as Horde_Upgrades_f).
+=================
+*/
+void Horde_Perks_f (edict_t *ent)
+{
+	if (deathmatch->value || !ent->client || ent->health <= 0)
+		return;
+
+	if (ent->client->menu)
+	{
+		PMenu_Close (ent);
+		return;
+	}
+	if (level.horde_state != HORDE_STATE_COUNTDOWN)
+	{
+		gi.centerprintf (ent, "Perks open between waves");
+		return;
+	}
+
+	Horde_OpenPerks (ent, HORDE_PERK_FIRST);
 }
 
 

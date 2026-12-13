@@ -763,6 +763,33 @@ char *single_statusbar =
 "xr	-88 "
 "yt	14 "
 "num	5	21 "
+
+// Perks: owned perks under the points, right edge lined up with the number
+"if 22 "
+"	xr	-96 "
+"	yt	42 "
+"	string2	\"LAST CHANCE\" "
+"endif "
+"if 23 "
+"	xr	-88 "
+"	yt	52 "
+"	string2	\"QUICK DRAW\" "
+"endif "
+"if 24 "
+"	xr	-128 "
+"	yt	62 "
+"	string2	\"SLEIGHT OF HAND\" "
+"endif "
+"if 25 "
+"	xr	-88 "
+"	yt	72 "
+"	string2	\"STAMINA UP\" "
+"endif "
+"if 26 "
+"	xr	-88 "
+"	yt	82 "
+"	string2	\"BLOOD OATH\" "
+"endif "
 ;
 
 char *dm_statusbar =

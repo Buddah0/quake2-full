@@ -502,6 +502,9 @@ void player_die (edict_t *self, edict_t *inflictor, edict_t *attacker, int damag
 {
 	int		n;
 
+	if (Horde_LastChance (self))	// Perks: get back up instead
+		return;
+
 	VectorClear (self->avelocity);
 
 	self->takedamage = DAMAGE_YES;
@@ -1312,6 +1315,8 @@ Shop: E opens the shop; [ ] or the mouse wheel move through a menu and
 ENTER picks (the stock invprev / invnext / invuse commands).
 
 GunTree: U opens the gun upgrade menu.
+
+Perks: P opens the perk menu (replaces the stock "use power shield").
 ============
 */
 static void Weapons_StuffBinds (edict_t *ent)
@@ -1333,6 +1338,7 @@ static void Weapons_StuffBinds (edict_t *ent)
 		"bind r \"inven\"\n"
 		"bind e \"cmd shop\"\n"
 		"bind u \"cmd upgrades\"\n"
+		"bind p \"cmd perks\"\n"
 		"bind [ \"invprev\"\n"
 		"bind ] \"invnext\"\n"
 		"bind MWHEELUP \"invprev\"\n"
@@ -1356,6 +1362,7 @@ void ClientBegin (edict_t *ent)
 	ent->client = game.clients + (ent - g_edicts - 1);
 
 	Weapons_StuffBinds (ent);	// Weapons_theme: number keys -> new weapon names
+	Horde_StuffSpeed (ent);		// Perks: base run speed, or Stamina Up's
 
 	if (deathmatch->value)
 	{

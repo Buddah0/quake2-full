@@ -380,20 +380,25 @@ A generic function to handle the basics of weapon thinking
 void Weapon_Generic (edict_t *ent, int FRAME_ACTIVATE_LAST, int FRAME_FIRE_LAST, int FRAME_IDLE_LAST, int FRAME_DEACTIVATE_LAST, int *pause_frames, int *fire_frames, void (*fire)(edict_t *ent))
 {
 	int		n;
+	int		step;
 
 	if(ent->deadflag || ent->s.modelindex != 255) // VWep animations screw up corpses
 	{
 		return;
 	}
 
+	// Perks: Sleight of Hand raises and lowers 2 frames per tick
+	step = Horde_HasPerk (ent, HORDE_PERK_SLEIGHT) ? 2 : 1;
+
 	if (ent->client->weaponstate == WEAPON_DROPPING)
 	{
-		if (ent->client->ps.gunframe == FRAME_DEACTIVATE_LAST)
+		n = FRAME_DEACTIVATE_LAST - ent->client->ps.gunframe;	// frames left
+		if (n <= 0)
 		{
 			ChangeWeapon (ent);
 			return;
 		}
-		else if ((FRAME_DEACTIVATE_LAST - ent->client->ps.gunframe) == 4)
+		else if (n <= 4 && n + step > 4)	// reaches 4 left this tick (stock: n == 4)
 		{
 			ent->client->anim_priority = ANIM_REVERSE;
 			if(ent->client->ps.pmove.pm_flags & PMF_DUCKED)
@@ -409,20 +414,24 @@ void Weapon_Generic (edict_t *ent, int FRAME_ACTIVATE_LAST, int FRAME_FIRE_LAST,
 			}
 		}
 
-		ent->client->ps.gunframe++;
+		ent->client->ps.gunframe += step;
+		if (ent->client->ps.gunframe > FRAME_DEACTIVATE_LAST)
+			ent->client->ps.gunframe = FRAME_DEACTIVATE_LAST;
 		return;
 	}
 
 	if (ent->client->weaponstate == WEAPON_ACTIVATING)
 	{
-		if (ent->client->ps.gunframe == FRAME_ACTIVATE_LAST)
+		if (ent->client->ps.gunframe >= FRAME_ACTIVATE_LAST)
 		{
 			ent->client->weaponstate = WEAPON_READY;
 			ent->client->ps.gunframe = FRAME_IDLE_FIRST;
 			return;
 		}
 
-		ent->client->ps.gunframe++;
+		ent->client->ps.gunframe += step;
+		if (ent->client->ps.gunframe > FRAME_ACTIVATE_LAST)
+			ent->client->ps.gunframe = FRAME_ACTIVATE_LAST;
 		return;
 	}
 

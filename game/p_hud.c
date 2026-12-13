@@ -315,7 +315,8 @@ void HelpComputer (edict_t *ent)
 		"xv 0 yv 120 cstring \"SHOP: between waves, aim at the\nglowing pack and press E\n"
 			"[ ] or mouse wheel to pick, ENTER to buy\" "	// Shop
 		"xv 0 yv 152 cstring \"U: gun upgrades between waves\" "	// GunTree
-		"xv 0 yv 168 cstring2 \"Press TAB or ESC to close\" ",
+		"xv 0 yv 160 cstring \"P: perks between waves\" "	// Perks
+		"xv 0 yv 176 cstring2 \"Press TAB or ESC to close\" ",
 		HORDE_NUM_WAVES);
 
 	gi.WriteByte (svc_layout);
@@ -584,6 +585,10 @@ void G_SetStats (edict_t *ent)
 		ent->client->ps.stats[STAT_HORDE_POINTS] = 32767;
 	else
 		ent->client->ps.stats[STAT_HORDE_POINTS] = ent->client->pers.horde_points;
+
+	// Perks: one stat per perk, the statusbar shows the names of owned ones
+	for (index = 0; index < HORDE_NUM_PERKS; index++)
+		ent->client->ps.stats[STAT_HORDE_PERK_FIRST + index] = Horde_HasPerk (ent, index);
 }
 
 /*

@@ -1006,6 +1006,8 @@ void ClientCommand (edict_t *ent)
 		Horde_Shop_f (ent);
 	else if (Q_stricmp (cmd, "upgrades") == 0)	// GunTree: U
 		Horde_Upgrades_f (ent);
+	else if (Q_stricmp (cmd, "perks") == 0)	// Perks: P
+		Horde_Perks_f (ent);
 	else if (Q_stricmp (cmd, "wave") == 0)
 		Cmd_Wave_f (ent);
 	else if (Q_stricmp(cmd, "playerlist") == 0)
